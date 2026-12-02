@@ -1,0 +1,6 @@
+{
+  "name": "AgroControl",
+  "description": "Control integral de lotes, siembras, cosechas, bodega, ventas, gastos y calendario agrícola con funcionamiento con y sin internet.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

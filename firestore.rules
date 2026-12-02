@@ -1,0 +1,412 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isIsoDate(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isUnit(val) {
+      return val in ['kg', 'arrobas', 'bultos', 'cajas', 'unidades', 'litros'];
+    }
+
+    function isAreaUnit(val) {
+      return val in ['hectareas', 'fanegadas', 'manzanas', 'metros2'];
+    }
+
+    function ownsPlot(plotId) {
+      return isValidId(plotId) &&
+        exists(/databases/$(database)/documents/plots/$(plotId)) &&
+        get(/databases/$(database)/documents/plots/$(plotId)).data.ownerId == request.auth.uid;
+    }
+
+    function ownsCycle(cycleId) {
+      return isValidId(cycleId) &&
+        exists(/databases/$(database)/documents/cropCycles/$(cycleId)) &&
+        get(/databases/$(database)/documents/cropCycles/$(cycleId)).data.ownerId == request.auth.uid;
+    }
+
+    function ownsCustomer(customerId) {
+      return isValidId(customerId) &&
+        exists(/databases/$(database)/documents/customers/$(customerId)) &&
+        get(/databases/$(database)/documents/customers/$(customerId)).data.ownerId == request.auth.uid;
+    }
+
+    function ownsInventoryItem(itemId) {
+      return isValidId(itemId) &&
+        exists(/databases/$(database)/documents/inventoryItems/$(itemId)) &&
+        get(/databases/$(database)/documents/inventoryItems/$(itemId)).data.ownerId == request.auth.uid;
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidFarmProfile(data, farmId) {
+      return data.keys().hasAll(['ownerId', 'farmName', 'location', 'currency', 'totalArea', 'areaUnit', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'farmName', 'location', 'currency', 'totalArea', 'areaUnit', 'createdAt', 'updatedAt']) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == farmId &&
+        isValidId(data.ownerId) &&
+        data.farmName is string && data.farmName.size() >= 1 && data.farmName.size() <= 100 &&
+        data.location is string && data.location.size() <= 120 &&
+        data.currency in ['COP', 'USD', 'MXN', 'PEN', 'ARS', 'CLP', 'EUR'] &&
+        data.totalArea is number && data.totalArea >= 0 &&
+        isAreaUnit(data.areaUnit) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPlot(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'area', 'areaUnit', 'soilOrSector', 'notes', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'name', 'area', 'areaUnit', 'soilOrSector', 'notes', 'createdAt', 'updatedAt']) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.ownerId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.area is number && data.area > 0 &&
+        isAreaUnit(data.areaUnit) &&
+        data.soilOrSector is string && data.soilOrSector.size() <= 100 &&
+        data.notes is string && data.notes.size() <= 400 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCropCycle(data) {
+      return data.keys().hasAll(['ownerId', 'plotId', 'plotName', 'cropName', 'category', 'sowingDate', 'expectedHarvestDate', 'status', 'notes', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'plotId', 'plotName', 'cropName', 'category', 'sowingDate', 'expectedHarvestDate', 'status', 'notes', 'createdAt', 'updatedAt']) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.ownerId) &&
+        isValidId(data.plotId) &&
+        data.plotName is string && data.plotName.size() >= 1 && data.plotName.size() <= 80 &&
+        data.cropName is string && data.cropName.size() >= 1 && data.cropName.size() <= 80 &&
+        data.category in ['fruta', 'verdura', 'grano', 'otro'] &&
+        isIsoDate(data.sowingDate) &&
+        isIsoDate(data.expectedHarvestDate) &&
+        data.status in ['activo', 'cosechado', 'finalizado'] &&
+        data.notes is string && data.notes.size() <= 400 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidHarvest(data) {
+      return data.keys().hasAll(['ownerId', 'plotId', 'plotName', 'cycleId', 'cropName', 'harvestDate', 'quantity', 'unit', 'quality', 'destination', 'notes', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'plotId', 'plotName', 'cycleId', 'cropName', 'harvestDate', 'quantity', 'unit', 'quality', 'destination', 'notes', 'createdAt', 'updatedAt']) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.ownerId) &&
+        data.plotId is string && data.plotId.size() <= 128 &&
+        data.plotName is string && data.plotName.size() >= 1 && data.plotName.size() <= 80 &&
+        data.cycleId is string && data.cycleId.size() <= 128 &&
+        data.cropName is string && data.cropName.size() >= 1 && data.cropName.size() <= 80 &&
+        isIsoDate(data.harvestDate) &&
+        data.quantity is number && data.quantity > 0 &&
+        isUnit(data.unit) &&
+        data.quality in ['primera', 'segunda', 'industrial'] &&
+        data.destination in ['bodega', 'venta_directa', 'consumo_semilla'] &&
+        data.notes is string && data.notes.size() <= 400 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInventoryItem(data) {
+      return data.keys().hasAll(['ownerId', 'itemType', 'name', 'unit', 'quantity', 'minStock', 'unitValue', 'notes', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'itemType', 'name', 'unit', 'quantity', 'minStock', 'unitValue', 'notes', 'createdAt', 'updatedAt']) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.ownerId) &&
+        data.itemType in ['producto_cosechado', 'empaque_insumo'] &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        isUnit(data.unit) &&
+        data.quantity is number && data.quantity >= 0 &&
+        data.minStock is number && data.minStock >= 0 &&
+        data.unitValue is number && data.unitValue >= 0 &&
+        data.notes is string && data.notes.size() <= 300 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'buyerType', 'phone', 'zone', 'notes', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'name', 'buyerType', 'phone', 'zone', 'notes', 'createdAt', 'updatedAt']) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.ownerId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.buyerType in ['mayorista', 'plaza_mercado', 'restaurante', 'tienda', 'consumidor_final'] &&
+        data.phone is string && data.phone.size() <= 40 &&
+        data.zone is string && data.zone.size() <= 100 &&
+        data.notes is string && data.notes.size() <= 300 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSale(data) {
+      return data.keys().hasAll(['ownerId', 'customerId', 'customerName', 'inventoryItemId', 'productName', 'quantity', 'unit', 'unitPrice', 'totalAmount', 'saleDate', 'deliveryStatus', 'paymentStatus', 'notes', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'customerId', 'customerName', 'inventoryItemId', 'productName', 'quantity', 'unit', 'unitPrice', 'totalAmount', 'saleDate', 'deliveryStatus', 'paymentStatus', 'notes', 'createdAt', 'updatedAt']) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.ownerId) &&
+        data.customerId is string && data.customerId.size() <= 128 &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+        data.inventoryItemId is string && data.inventoryItemId.size() <= 128 &&
+        data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 100 &&
+        data.quantity is number && data.quantity > 0 &&
+        isUnit(data.unit) &&
+        data.unitPrice is number && data.unitPrice >= 0 &&
+        data.totalAmount is number && data.totalAmount >= 0 &&
+        isIsoDate(data.saleDate) &&
+        data.deliveryStatus in ['pendiente', 'entregado'] &&
+        data.paymentStatus in ['por_cobrar', 'cobrado'] &&
+        data.notes is string && data.notes.size() <= 300 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll(['ownerId', 'concept', 'category', 'plotId', 'plotName', 'amount', 'expenseDate', 'notes', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'concept', 'category', 'plotId', 'plotName', 'amount', 'expenseDate', 'notes', 'createdAt', 'updatedAt']) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.ownerId) &&
+        data.concept is string && data.concept.size() >= 1 && data.concept.size() <= 120 &&
+        data.category in ['semillas', 'fertilizantes', 'fitosanitarios', 'mano_de_obra', 'empaques', 'transporte', 'otros'] &&
+        data.plotId is string && data.plotId.size() <= 128 &&
+        data.plotName is string && data.plotName.size() <= 80 &&
+        data.amount is number && data.amount > 0 &&
+        isIsoDate(data.expenseDate) &&
+        data.notes is string && data.notes.size() <= 300 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFieldTask(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'taskType', 'plotId', 'plotName', 'dueDate', 'priority', 'status', 'notes', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'title', 'taskType', 'plotId', 'plotName', 'dueDate', 'priority', 'status', 'notes', 'createdAt', 'updatedAt']) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.ownerId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.taskType in ['riego', 'fertilizacion', 'fitosanitario', 'cosecha', 'otro'] &&
+        data.plotId is string && data.plotId.size() <= 128 &&
+        data.plotName is string && data.plotName.size() <= 80 &&
+        isIsoDate(data.dueDate) &&
+        data.priority in ['normal', 'alta'] &&
+        data.status in ['pendiente', 'completada'] &&
+        data.notes is string && data.notes.size() <= 300 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /farms/{farmId} {
+      allow get: if isSignedIn() && isValidId(farmId) && farmId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(farmId) &&
+        isValidFarmProfile(incoming(), farmId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(farmId) &&
+        isValidFarmProfile(incoming(), farmId) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['farmName', 'location', 'currency', 'totalArea', 'areaUnit', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(farmId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /plots/{plotId} {
+      allow get: if isSignedIn() && isValidId(plotId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(plotId) &&
+        isValidPlot(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(plotId) &&
+        isValidPlot(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'area', 'areaUnit', 'soilOrSector', 'notes', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(plotId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /cropCycles/{cycleId} {
+      allow get: if isSignedIn() && isValidId(cycleId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(cycleId) &&
+        isValidCropCycle(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        ownsPlot(incoming().plotId);
+      allow update: if isVerifiedUser() &&
+        isValidId(cycleId) &&
+        isValidCropCycle(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        existing().status != 'finalizado' &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['cropName', 'category', 'sowingDate', 'expectedHarvestDate', 'status', 'notes', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser() && isValidId(cycleId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /harvests/{harvestId} {
+      allow get: if isSignedIn() && isValidId(harvestId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(harvestId) &&
+        isValidHarvest(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().plotId == '' || ownsPlot(incoming().plotId)) &&
+        (incoming().cycleId == '' || ownsCycle(incoming().cycleId));
+      allow update: if isVerifiedUser() &&
+        isValidId(harvestId) &&
+        isValidHarvest(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['harvestDate', 'quantity', 'unit', 'quality', 'destination', 'notes', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(harvestId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /inventoryItems/{itemId} {
+      allow get: if isSignedIn() && isValidId(itemId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(itemId) &&
+        isValidInventoryItem(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(itemId) &&
+        isValidInventoryItem(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'itemType', 'unit', 'quantity', 'minStock', 'unitValue', 'notes', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser() && isValidId(itemId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /customers/{customerId} {
+      allow get: if isSignedIn() && isValidId(customerId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(customerId) &&
+        isValidCustomer(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(customerId) &&
+        isValidCustomer(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'buyerType', 'phone', 'zone', 'notes', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(customerId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /sales/{saleId} {
+      allow get: if isSignedIn() && isValidId(saleId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(saleId) &&
+        isValidSale(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().customerId == '' || ownsCustomer(incoming().customerId)) &&
+        (incoming().inventoryItemId == '' || ownsInventoryItem(incoming().inventoryItemId));
+      allow update: if isVerifiedUser() &&
+        isValidId(saleId) &&
+        isValidSale(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        !(existing().deliveryStatus == 'entregado' && existing().paymentStatus == 'cobrado') &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['deliveryStatus', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['deliveryStatus', 'paymentStatus', 'notes', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser() && isValidId(saleId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /expenses/{expenseId} {
+      allow get: if isSignedIn() && isValidId(expenseId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(expenseId) &&
+        isValidExpense(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().plotId == '' || ownsPlot(incoming().plotId));
+      allow update: if isVerifiedUser() &&
+        isValidId(expenseId) &&
+        isValidExpense(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['concept', 'category', 'plotId', 'plotName', 'amount', 'expenseDate', 'notes', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(expenseId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /tasks/{taskId} {
+      allow get: if isSignedIn() && isValidId(taskId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(taskId) &&
+        isValidFieldTask(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().plotId == '' || ownsPlot(incoming().plotId));
+      allow update: if isVerifiedUser() &&
+        isValidId(taskId) &&
+        isValidFieldTask(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'taskType', 'plotId', 'plotName', 'dueDate', 'priority', 'status', 'notes', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser() && isValidId(taskId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

@@ -1,0 +1,208 @@
+{
+  "entities": {
+    "FarmProfile": {
+      "title": "FarmProfile",
+      "description": "Configuración principal de la finca del productor.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "location": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "currency": { "type": "string", "enum": ["COP", "USD", "MXN", "PEN", "ARS", "CLP", "EUR"] },
+        "totalArea": { "type": "number" },
+        "areaUnit": { "type": "string", "enum": ["hectareas", "fanegadas", "manzanas", "metros2"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "farmName", "location", "currency", "totalArea", "areaUnit", "createdAt", "updatedAt"]
+    },
+    "Plot": {
+      "title": "Plot",
+      "description": "Lote o parcela agrícola de la finca.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "area": { "type": "number" },
+        "areaUnit": { "type": "string", "enum": ["hectareas", "fanegadas", "manzanas", "metros2"] },
+        "soilOrSector": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "area", "areaUnit", "soilOrSector", "notes", "createdAt", "updatedAt"]
+    },
+    "CropCycle": {
+      "title": "CropCycle",
+      "description": "Ciclo de siembra asociado a un lote.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "plotId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "plotName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "cropName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "category": { "type": "string", "enum": ["fruta", "verdura", "grano", "otro"] },
+        "sowingDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "expectedHarvestDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "status": { "type": "string", "enum": ["activo", "cosechado", "finalizado"] },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "plotId", "plotName", "cropName", "category", "sowingDate", "expectedHarvestDate", "status", "notes", "createdAt", "updatedAt"]
+    },
+    "Harvest": {
+      "title": "Harvest",
+      "description": "Registro individual de cosecha.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "plotId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "plotName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "cycleId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "cropName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "harvestDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "quantity": { "type": "number" },
+        "unit": { "type": "string", "enum": ["kg", "arrobas", "bultos", "cajas", "unidades", "litros"] },
+        "quality": { "type": "string", "enum": ["primera", "segunda", "industrial"] },
+        "destination": { "type": "string", "enum": ["bodega", "venta_directa", "consumo_semilla"] },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "plotId", "plotName", "cycleId", "cropName", "harvestDate", "quantity", "unit", "quality", "destination", "notes", "createdAt", "updatedAt"]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "Producto cosechado o material de empaque/insumo en bodega.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemType": { "type": "string", "enum": ["producto_cosechado", "empaque_insumo"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "unit": { "type": "string", "enum": ["kg", "arrobas", "bultos", "cajas", "unidades", "litros"] },
+        "quantity": { "type": "number" },
+        "minStock": { "type": "number" },
+        "unitValue": { "type": "number" },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "itemType", "name", "unit", "quantity", "minStock", "unitValue", "notes", "createdAt", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Cliente o comprador registrado por el productor.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "buyerType": { "type": "string", "enum": ["mayorista", "plaza_mercado", "restaurante", "tienda", "consumidor_final"] },
+        "phone": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "zone": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "buyerType", "phone", "zone", "notes", "createdAt", "updatedAt"]
+    },
+    "Sale": {
+      "title": "Sale",
+      "description": "Venta o pedido de producto agrícola.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "inventoryItemId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "quantity": { "type": "number" },
+        "unit": { "type": "string", "enum": ["kg", "arrobas", "bultos", "cajas", "unidades", "litros"] },
+        "unitPrice": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "saleDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "deliveryStatus": { "type": "string", "enum": ["pendiente", "entregado"] },
+        "paymentStatus": { "type": "string", "enum": ["por_cobrar", "cobrado"] },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "customerId", "customerName", "inventoryItemId", "productName", "quantity", "unit", "unitPrice", "totalAmount", "saleDate", "deliveryStatus", "paymentStatus", "notes", "createdAt", "updatedAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Costo operativo, insumo o mano de obra.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "concept": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["semillas", "fertilizantes", "fitosanitarios", "mano_de_obra", "empaques", "transporte", "otros"] },
+        "plotId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "plotName": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "amount": { "type": "number" },
+        "expenseDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "concept", "category", "plotId", "plotName", "amount", "expenseDate", "notes", "createdAt", "updatedAt"]
+    },
+    "FieldTask": {
+      "title": "FieldTask",
+      "description": "Labor agrícola programada (riego, fertilización, cosecha).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "taskType": { "type": "string", "enum": ["riego", "fertilizacion", "fitosanitario", "cosecha", "otro"] },
+        "plotId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "plotName": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "dueDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "priority": { "type": "string", "enum": ["normal", "alta"] },
+        "status": { "type": "string", "enum": ["pendiente", "completada"] },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "taskType", "plotId", "plotName", "dueDate", "priority", "status", "notes", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/farms/{farmId}": {
+      "schema": { "$ref": "#/entities/FarmProfile" },
+      "description": "Perfil y configuración de la finca de cada productor (ID igual al UID del usuario)."
+    },
+    "/plots/{plotId}": {
+      "schema": { "$ref": "#/entities/Plot" },
+      "description": "Lotes registrados por el productor."
+    },
+    "/cropCycles/{cycleId}": {
+      "schema": { "$ref": "#/entities/CropCycle" },
+      "description": "Ciclos de siembra por lote."
+    },
+    "/harvests/{harvestId}": {
+      "schema": { "$ref": "#/entities/Harvest" },
+      "description": "Registros de cosechas."
+    },
+    "/inventoryItems/{itemId}": {
+      "schema": { "$ref": "#/entities/InventoryItem" },
+      "description": "Inventario de productos cosechados y empaques/insumos."
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Directorio privado de clientes del productor."
+    },
+    "/sales/{saleId}": {
+      "schema": { "$ref": "#/entities/Sale" },
+      "description": "Ventas y pedidos registrados."
+    },
+    "/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Gastos de insumos, mano de obra y operación."
+    },
+    "/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/FieldTask" },
+      "description": "Calendario de labores de riego, fertilización y cosecha."
+    }
+  }
+}
